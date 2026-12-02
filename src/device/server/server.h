@@ -96,7 +96,11 @@ private:
     bool connectTo();
     bool startServerByStep();
     bool readInfo(VideoSocket *videoSocket, QString &deviceName, QSize &size);
-    void startAcceptTimeoutTimer();
+    void onReverseSocketAccepted();
+    void onReverseVideoReadyRead();
+    void finishReverseIfReady();
+    void failReverse(const QString &reason);
+    void startAcceptTimeoutTimer(int milliseconds);
     void stopAcceptTimeoutTimer();
     void startConnectTimeoutTimer();
     void stopConnectTimeoutTimer();
@@ -110,6 +114,8 @@ private:
     QPointer<QTcpSocket> m_controlSocket = Q_NULLPTR;
     bool m_tunnelEnabled = false;
     bool m_tunnelForward = false; // use "adb forward" instead of "adb reverse"
+    bool m_reversePending = false;
+    bool m_reverseVideoReady = false;
     int m_acceptTimeoutTimer = 0;
     int m_connectTimeoutTimer = 0;
     quint32 m_connectCount = 0;

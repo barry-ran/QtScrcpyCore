@@ -25,6 +25,12 @@ public:
     {
         return false;
     }
+    virtual bool setCustomKeymapEnabled(bool enabled)
+    {
+        Q_UNUSED(enabled);
+        return false;
+    }
+    virtual void setCustomKeymapCursorActive(bool active) { Q_UNUSED(active); }
 
 signals:
     void grabCursor(bool grab);

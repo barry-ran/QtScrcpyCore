@@ -18,7 +18,10 @@ Controller::Controller(std::function<qint64(const QByteArray&)> sendData, QStrin
     updateScript(gameScript);
 }
 
-Controller::~Controller() {}
+Controller::~Controller()
+{
+    setCustomKeymapEnabled(false);
+}
 
 void Controller::postControlMsg(ControlMsg *controlMsg)
 {
@@ -66,17 +69,37 @@ void Controller::test(QRect rc)
 void Controller::updateScript(QString gameScript)
 {
     if (m_inputConvert) {
+        m_inputConvert->setCustomKeymapEnabled(false);
         delete m_inputConvert;
     }
+    m_inputConvert = nullptr;
     if (!gameScript.isEmpty()) {
         InputConvertGame *convertgame = new InputConvertGame(this);
-        convertgame->loadKeyMap(gameScript);
-        m_inputConvert = convertgame;
-    } else {
+        if (convertgame->loadKeyMap(gameScript)) {
+            m_inputConvert = convertgame;
+        } else {
+            delete convertgame;
+        }
+    }
+    if (!m_inputConvert) {
         m_inputConvert = new InputConvertNormal(this);
     }
     Q_ASSERT(m_inputConvert);
     connect(m_inputConvert, &InputConvertBase::grabCursor, this, &Controller::grabCursor);
+    m_inputConvert->setCustomKeymapCursorActive(m_keymapCursorActive);
+}
+
+bool Controller::setCustomKeymapEnabled(bool enabled)
+{
+    return m_inputConvert && m_inputConvert->setCustomKeymapEnabled(enabled);
+}
+
+void Controller::setCustomKeymapCursorActive(bool active)
+{
+    m_keymapCursorActive = active;
+    if (m_inputConvert) {
+        m_inputConvert->setCustomKeymapCursorActive(m_keymapCursorActive);
+    }
 }
 
 bool Controller::isCurrentCustomKeymap()

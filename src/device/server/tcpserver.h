@@ -9,6 +9,7 @@ class TcpServer : public QTcpServer
 public:
     explicit TcpServer(QObject *parent = nullptr);
     virtual ~TcpServer();
+    void resetSocketOrder() { m_isVideoSocket = true; }
 
 protected:
     virtual void incomingConnection(qintptr handle);

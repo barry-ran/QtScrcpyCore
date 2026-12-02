@@ -26,6 +26,8 @@ public:
 
     void updateScript(QString gameScript = "");
     bool isCurrentCustomKeymap();
+    bool setCustomKeymapEnabled(bool enabled);
+    void setCustomKeymapCursorActive(bool active);
 
     void postGoBack();
     void postGoHome();
@@ -76,6 +78,7 @@ private:
 private:
     QPointer<Receiver> m_receiver;
     QPointer<InputConvertBase> m_inputConvert;
+    bool m_keymapCursorActive = true;
     std::function<qint64(const QByteArray&)> m_sendData = Q_NULLPTR;
     QSize m_pendingResize;
     bool m_resizeQueued = false;

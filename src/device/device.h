@@ -81,6 +81,8 @@ public:
 
     void updateScript(QString script) override;
     bool isCurrentCustomKeymap() override;
+    bool setCustomKeymapEnabled(bool enabled) override;
+    void setCustomKeymapCursorActive(bool active) override;
 
 private:
     void initSignals();

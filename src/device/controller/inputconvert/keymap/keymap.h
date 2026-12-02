@@ -89,6 +89,12 @@ public:
             {
                 QPointF centerPos = { 0.0, 0.0 };
                 KeyNode left, right, up, down;
+                int sprintKey;
+                double sprintMultiplier;
+                double sprintRadiusFraction;
+                double sprintMarkerScale;
+                double sprintGap;
+                bool followRing;
             } steerWheel;
             struct
             {
@@ -117,7 +123,7 @@ public:
     KeyMap(QObject *parent = Q_NULLPTR);
     virtual ~KeyMap();
 
-    void loadKeyMap(const QString &json);
+    bool loadKeyMap(const QString &json);
     const KeyMap::KeyMapNode &getKeyMapNode(int key);
     const KeyMap::KeyMapNode &getKeyMapNodeKey(int key);
     const KeyMap::KeyMapNode &getKeyMapNodeMouse(int key);
@@ -127,6 +133,7 @@ public:
     bool isValidMouseMoveMap();
     bool isValidSteerWheelMap();
     const KeyMap::KeyMapNode &getMouseMoveMap();
+    const KeyMap::KeyMapNode &getSteerWheelMap();
 
 private:
     // set up the reverse map from key/event event to keyMapNode
@@ -145,6 +152,7 @@ private:
     bool checkForDelayClickNode(const QJsonObject &node);
     bool checkForClickTwice(const QJsonObject &node);
     bool checkForSteerWhell(const QJsonObject &node);
+    void loadSteerWheelSprint(KeyMapNode &node, const QJsonValue &sprintValue);
     bool checkForDrag(const QJsonObject &node);
     bool checkForAndroidKey(const QJsonObject &node);
 
