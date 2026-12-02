@@ -147,6 +147,10 @@ public:
 
     virtual void updateScript(QString script) = 0;
     virtual bool isCurrentCustomKeymap() = 0;
+    // Returns whether a loaded key map is now active.
+    virtual bool setCustomKeymapEnabled(bool enabled) { Q_UNUSED(enabled); return false; }
+    // Controls desktop cursor effects independently of virtual game input.
+    virtual void setCustomKeymapCursorActive(bool active) { Q_UNUSED(active); }
 };
 
 class IDeviceManage : public QObject {

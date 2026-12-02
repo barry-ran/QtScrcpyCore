@@ -155,6 +155,18 @@ void Device::updateScript(QString script)
     }
 }
 
+bool Device::setCustomKeymapEnabled(bool enabled)
+{
+    return !isCameraMode() && m_controller && m_controller->setCustomKeymapEnabled(enabled);
+}
+
+void Device::setCustomKeymapCursorActive(bool active)
+{
+    if (!isCameraMode() && m_controller) {
+        m_controller->setCustomKeymapCursorActive(active);
+    }
+}
+
 void Device::screenshot()
 {
     if (!m_decoder) {
@@ -437,6 +449,7 @@ bool Device::connectDevice()
 
 void Device::disconnectDevice()
 {
+    setCustomKeymapEnabled(false);
     if (!m_server) {
         return;
     }

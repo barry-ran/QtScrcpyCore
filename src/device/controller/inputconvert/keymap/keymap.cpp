@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMetaEnum>
+#include <QtMath>
 
 #include "keymap.h"
 
@@ -12,7 +13,7 @@ KeyMap::KeyMap(QObject *parent) : QObject(parent) {}
 
 KeyMap::~KeyMap() {}
 
-void KeyMap::loadKeyMap(const QString &json)
+bool KeyMap::loadKeyMap(const QString &json)
 {
     QString errorString;
     QJsonParseError jsonError;
@@ -78,7 +79,7 @@ void KeyMap::loadKeyMap(const QString &json)
         }
 
         // Sanity check: No ratio must be lower than 0.001
-        if ( ( keyMapNode.data.mouseMove.speedRatio.x() < 0.001f ) || ( keyMapNode.data.mouseMove.speedRatio.x() < 0.001f ) ) {
+        if ( ( keyMapNode.data.mouseMove.speedRatio.x() < 0.001f ) || ( keyMapNode.data.mouseMove.speedRatio.y() < 0.001f ) ) {
             errorString = QString("json error: Minimum speedRatio is 0.001");
             goto parseError;
         }
@@ -260,6 +261,10 @@ void KeyMap::loadKeyMap(const QString &json)
                 keyMapNode.data.steerWheel.down = { downKey.first, downKey.second, QPointF(0, 0), QPointF(0, 0), getItemDouble(node, "downOffset") };
 
                 keyMapNode.data.steerWheel.centerPos = getItemPos(node, "centerPos");
+                const QJsonObject visual = node.value("editorVisual").toObject();
+                keyMapNode.data.steerWheel.sprintMarkerScale = visual.value("scale").toDouble(1.0);
+                keyMapNode.data.steerWheel.followRing = visual.value("followRing").toBool();
+                loadSteerWheelSprint(keyMapNode, node.value("sprint"));
                 m_idxSteerWheel = m_keyMapNodes.size();
                 m_keyMapNodes.push_back(keyMapNode);
             } break;
@@ -322,7 +327,7 @@ parseError:
     if (!errorString.isEmpty()) {
         qWarning() << errorString;
     }
-    return;
+    return errorString.isEmpty();
 }
 
 const KeyMap::KeyMapNode &KeyMap::getKeyMapNode(int key)
@@ -357,6 +362,11 @@ int KeyMap::getSwitchKey()
 const KeyMap::KeyMapNode &KeyMap::getMouseMoveMap()
 {
     return m_keyMapNodes[m_idxMouseMove];
+}
+
+const KeyMap::KeyMapNode &KeyMap::getSteerWheelMap()
+{
+    return m_keyMapNodes[m_idxSteerWheel];
 }
 
 bool KeyMap::isValidMouseMoveMap()
@@ -546,6 +556,47 @@ bool KeyMap::checkForSteerWhell(const QJsonObject &node)
     return checkItemString(node, "leftKey") && checkItemString(node, "rightKey") && checkItemString(node, "upKey") && checkItemString(node, "downKey")
            && checkItemDouble(node, "leftOffset") && checkItemDouble(node, "rightOffset") && checkItemDouble(node, "upOffset")
            && checkItemDouble(node, "downOffset") && checkItemPos(node, "centerPos");
+}
+
+void KeyMap::loadSteerWheelSprint(KeyMapNode &node, const QJsonValue &sprintValue)
+{
+    auto &wheel = node.data.steerWheel;
+    wheel.sprintKey = Qt::Key_unknown;
+    wheel.sprintMultiplier = 1.0;
+    wheel.sprintRadiusFraction = -1.0;
+    wheel.sprintGap = -1.0;
+
+    const QJsonObject sprint = sprintValue.toObject();
+    if (!sprint.value("enabled").toBool()) {
+        return;
+    }
+
+    const auto key = sprint.contains("key") ? getItemKey(sprint, "key") : qMakePair(AT_KEY, int(Qt::Key_Shift));
+    const bool hasGap = sprint.contains("gap");
+    const bool hasRadius = sprint.contains("radiusFraction");
+    const double gap = sprint.value("gap").toDouble(-1.0);
+    const double radiusFraction = sprint.value("radiusFraction").toDouble(-1.0);
+    const double multiplier = sprint.contains("multiplier") ? sprint.value("multiplier").toDouble() : 1.8;
+    const bool validDistance = hasGap ? qIsFinite(gap) && gap >= 0.0
+        : hasRadius ? qIsFinite(radiusFraction) && radiusFraction >= 0.0 && radiusFraction <= 1.0
+                    : qIsFinite(multiplier) && multiplier > 1.0;
+    if (key.first != AT_KEY || key.second == Qt::Key_unknown || !validDistance
+        || (isSwitchOnKeyboard() && key.second == getSwitchKey())) {
+        qWarning() << "json error: invalid steering wheel sprint key or distance";
+        return;
+    }
+
+    for (const KeyNode *direction : { &wheel.left, &wheel.right, &wheel.up, &wheel.down }) {
+        if (direction->type == AT_KEY && direction->key == key.second) {
+            qWarning() << "json error: sprint and steering wheel direction use the same key";
+            return;
+        }
+    }
+
+    wheel.sprintKey = key.second;
+    wheel.sprintMultiplier = multiplier;
+    wheel.sprintRadiusFraction = radiusFraction;
+    wheel.sprintGap = gap;
 }
 
 bool KeyMap::checkForDrag(const QJsonObject &node)

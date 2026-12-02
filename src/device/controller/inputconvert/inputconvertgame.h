@@ -1,6 +1,9 @@
 #ifndef INPUTCONVERTGAME_H
 #define INPUTCONVERTGAME_H
 
+#include <functional>
+
+#include <QHash>
 #include <QPointF>
 #include <QQueue>
 
@@ -19,8 +22,10 @@ public:
     virtual void wheelEvent(const QWheelEvent *from, const QSize &frameSize, const QSize &showSize);
     virtual void keyEvent(const QKeyEvent *from, const QSize &frameSize, const QSize &showSize);
     virtual bool isCurrentCustomKeymap();
+    bool setCustomKeymapEnabled(bool enabled) override;
+    void setCustomKeymapCursorActive(bool active) override;
 
-    void loadKeyMap(const QString &json);
+    bool loadKeyMap(const QString &json);
 
 protected:
     void updateSize(const QSize &frameSize, const QSize &showSize);
@@ -39,6 +44,7 @@ protected:
 
     // steer wheel
     void processSteerWheel(const KeyMap::KeyMapNode &node, const QKeyEvent *from);
+    void stopSteerWheelTouch();
 
     // click
     void processKeyClick(const QPointF &clickPos, bool clickTwice, bool switchMap, const QKeyEvent *from);
@@ -62,7 +68,11 @@ protected:
     void stopMouseMoveTimer();
 
     bool switchGameMap();
+    void resetGameInput();
+    void scheduleGameInput(int delay, const std::function<void()> &action);
     bool checkCursorPos(const QMouseEvent *from);
+    void updateCursorEffects(bool updateBounds = false);
+    void releaseCursorEffects();
     void hideMouseCursor(bool hide);
 
     void getDelayQueue(const QPointF& start, const QPointF& end,
@@ -80,9 +90,25 @@ private slots:
 private:
     QSize m_frameSize;
     QSize m_showSize;
+    bool m_physicalKeys = false;
+    bool m_validKeymap = false;
     bool m_gameMap = false;
     bool m_needBackMouseMove = false;
-    int m_multiTouchID[MULTI_TOUCH_MAX_NUM] = { 0 };
+    bool m_cursorActive = true;
+    bool m_wantsHiddenCursor = false;
+    bool m_cursorHidden = false;
+#ifdef QT_NO_DEBUG
+    bool m_cursorGrabbed = false;
+#endif
+    struct Touch {
+        int key = 0;
+        bool pressed = false;
+        QPointF position;
+        QPoint lastAbsolutePosition;
+    };
+    Touch m_touches[MULTI_TOUCH_MAX_NUM];
+    QHash<int, AndroidKeycode> m_pressedAndroidBindings;
+    quint64 m_inputGeneration = 0;
     KeyMap m_keyMap;
 
     bool m_processMouseMove = true;
@@ -96,6 +122,7 @@ private:
         bool pressedDown = false;
         bool pressedLeft = false;
         bool pressedRight = false;
+        bool sprintPressed = false;
 
         // for delay
         struct {
@@ -103,7 +130,6 @@ private:
             QTimer* timer = nullptr;
             QQueue<QPointF> queuePos;
             QQueue<quint32> queueTimer;
-            int pressedNum = 0;
         } delayData;
     } m_ctrlSteerWheel;
 
@@ -115,7 +141,6 @@ private:
         bool touching = false;
         int timer = 0;
         bool smallEyes = false;
-        int ignoreCount = 0;
     } m_ctrlMouseMove;
 
     // for drag delay
